@@ -68,5 +68,20 @@ class TunnelStream {
         const val CH_VIDEO = 0x4A.toByte()
 
         private const val MAX_PAYLOAD = 0x10000
+
+        /** Wraps one payload in a tunnel packet -- the sending half of [feed]. */
+        fun encode(channel: Byte, payload: ByteArray): ByteArray {
+            val out = ByteArray(HEADER + payload.size)
+            out[0] = MAGIC0
+            out[1] = MAGIC1
+            out[2] = channel
+            out[3] = VERSION
+            out[4] = (payload.size and 0xFF).toByte()
+            out[5] = ((payload.size shr 8) and 0xFF).toByte()
+            out[6] = ((payload.size shr 16) and 0xFF).toByte()
+            out[7] = ((payload.size shr 24) and 0xFF).toByte()
+            System.arraycopy(payload, 0, out, HEADER, payload.size)
+            return out
+        }
     }
 }
