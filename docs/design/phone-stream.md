@@ -62,12 +62,23 @@ the saved file with `check_h264.py`.
 prints the listening address, waits for the phone and, on finish, says PASS or FAIL per check and saves
 the stream (`--out`, default phone-stream.h264 in the current directory; `--frames N` stops after N
 pictures; `--json` for machines). `tests/test_recv_test.py` runs the whole thing over a synthetic
-stream — no phone, no goggles, no network and no ffmpeg needed.
+stream — no phone, no goggles, no network and no ffmpeg needed. `tests/test_phone_stream_sender.py`
+does the same for the Swift side: it packs the synthetic stream with the algorithm of
+`ios/Sources/BroadcastUpload/PhoneStreamProtocol.swift`, checks the bytes are identical to what
+`recv_test.py` builds, and that the computer side accepts the stream and refuses a planted bad one.
 
 ## What is still open
 
-- the Swift side: the ReplayKit broadcast upload extension in `ios/` (needs #8 / PR #33 merged, an
-  iPhone and a free Apple developer account for a device build);
+- the Swift side is written: the ReplayKit broadcast upload extension lives in `ios/Sources/BroadcastUpload/`
+  (stacked on #8 / PR #33) — `PhoneStreamBroadcastUploadHandler.swift` captures the screen and encodes it
+  with VideoToolbox, `PhoneStreamProtocol.swift` is the wire format above, `PhoneStreamSender.swift` is the
+  TCP side, and `PhoneStreamSettings.swift` reads the pairing code and the computer's address from the App
+  Group. Its framing is pinned by `tests/test_phone_stream_sender.py`, the mirror pair of the Swift file.
+  What the extension still waits for: the app-side screen that writes the pairing code and the address into
+  the App Group (the streaming UI task), an iPhone and a free Apple developer account for a device build.
+  A note on the API: the iOS 27 SDK marks all of ReplayKit deprecated ("No longer supported", no replacement
+  named); this issue and the design document pin `RPBroadcastSampleHandler` and the deployment target is
+  iOS 15.0, so a move to ScreenCaptureKit is a follow-up decision for the maintainer.
 - the iOS CI build (unsigned);
 - a tester's report from a device build.
 

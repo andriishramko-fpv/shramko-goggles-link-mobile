@@ -39,6 +39,10 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+        excludes:
+          # The broadcast upload extension lives in its own target below; the app
+          # does not compile these files itself.
+          - "BroadcastUpload"
     resources:
       # The shared UI of both phone apps, copied into the bundle at build time.
       - path: ../ui
@@ -56,5 +60,29 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+    scheme:
+      testTargets: []
+
+  # The iPhone broadcast upload extension of issue #14: the system broadcast picker
+  # starts it, it captures the screen with ReplayKit, encodes it to H.264 with
+  # VideoToolbox and sends it over the local network in the phone-stream protocol v1
+  # (docs/design/phone-stream.md). It is an app-extension target embedded in the app
+  # above, entitled to the App Group the pairing code and the computer's address
+  # travel through (PhoneStreamSettings.swift).
+  PhoneStreamBroadcastUpload:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/BroadcastUpload
+    dependencies:
+      - target: ShramkoGogglesLinkiPhone
+    entitlements:
+      path: Entitlements/PhoneStreamBroadcastUpload.entitlements
+    info:
+      path: InfoBroadcast.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PhoneStreamBroadcastUploadHandler
     scheme:
       testTargets: []
