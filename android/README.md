@@ -1,12 +1,14 @@
 # Shramko Goggles Link for Android — the app shell
 
 This is the Android app shell from issue #7 (stage M2 of the route in
-[`docs/plan.md`](../docs/plan.md)). It is the frame the later phone tasks fill:
-it shows the shared UI from [`ui/`](../ui) in a full-screen WebView and does
-**nothing** with USB, the screen capture or the goggles yet.
+[`docs/plan.md`](../docs/plan.md)). It shows the shared UI from [`ui/`](../ui)
+in a full-screen WebView, and it hosts the AOA live view from issue #19 step 3:
+a receiver that shows the goggles' picture on the phone over a USB accessory
+connection and records it losslessly.
 
 > **Prototype: does not stream yet.** The banner lives in `ui/` and stays until
-> the app really streams (tasks #9, #10, #11).
+> the stream is wired into the page itself; the AOA live view streams into its
+> own activity ([`AoaLiveActivity`](app/src/main/java/com/shramko/goggleslink/mobile/AoaLiveActivity.kt)).
 
 ## What it does
 
@@ -18,11 +20,37 @@ it shows the shared UI from [`ui/`](../ui) in a full-screen WebView and does
   an `ACTION_VIEW` intent — they never open inside the app.
 - Has **no** `INTERNET` permission: the UI is offline from the assets, and the
   browser handles the outside links.
+- Runs the AOA live view (below): USB accessory discovery, the permission
+  dialog, a hardware H.264 preview and a lossless MP4 record-copy, all through
+  the [`aoa-recv`](aoa-recv) module.
+
+## The AOA live view (#19 step 3)
+
+`AoaLiveActivity` is the piece the `aoa-recv` facade (`AoaLiveView`) is built to
+be driven by: it owns the SurfaceView, the USB permission dialog and the record
+button. It opens two ways:
+
+- **Plug the goggles in.** The system launches the activity through the
+  `USB_ACCESSORY_ATTACHED` intent filter (the accessory filter matches the
+  manufacturer broadly, `res/xml/accessory_filter.xml`; the runtime identity
+  check in `AoaLiveView.isGoggles` still applies before anything opens).
+- **Open the app with the goggles already connected.** The shell checks the bus
+  at startup and opens the live view on top of the UI.
+
+After the permission dialog the picture appears in the SurfaceView; the **Record**
+button starts a lossless MP4 record-copy (MediaMuxer stream copy) into the app's
+own files directory. The protocol facts and the prior art are in
+[`docs/research/goggles3-aoa-liveview-protocol.md`](../docs/research/goggles3-aoa-liveview-protocol.md).
+
+The app floor is **API 33** because the `aoa-recv` module sets its floor there
+for the USB accessory APIs it uses.
 
 ## What it does not do (yet)
 
-- No USB permission, no device filter, no `claimInterface`, no transfers (#10).
 - No screen capture, no encoder (#9).
+- No OSD, no telemetry, no bitrate control in the live view — the record-copy is
+  a stream copy by default (the plan's BitrateController decision,
+  `work/_40_mobile19_phone_side_plan.md`).
 - No signing keys, no binaries from other projects, nothing written to the
   goggles.
 
@@ -52,6 +80,12 @@ need Gradle **8.7+** and JDK **17**.
    ```
 
    The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
+
+   The receiver's pure-Kotlin core has JVM unit tests (no device needed):
+
+   ```
+   gradle :aoa-recv:test
+   ```
 
 ## Installing it on a phone
 

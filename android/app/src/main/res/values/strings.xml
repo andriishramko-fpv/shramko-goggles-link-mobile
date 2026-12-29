@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Shramko Goggles Link for Android</string>
+    <!-- The AOA live view (#19 step 3); the module's own status messages are English too. -->
+    <string name="aoa_no_goggles">No DJI accessory on the USB bus. Power the goggles, establish the link, then connect USB-C.</string>
+    <string name="aoa_requesting_permission">Requesting USB accessory permission…</string>
+    <string name="aoa_permission_denied">USB permission denied; the live view stays idle.</string>
+    <string name="aoa_record_start">Record</string>
+    <string name="aoa_record_stop">Stop recording</string>
 </resources>

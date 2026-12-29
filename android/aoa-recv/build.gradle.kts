@@ -5,9 +5,13 @@
 // computer; the Android glue -- the AOA USB discovery, the MediaCodec decode into a SurfaceView and
 // the MediaMuxer record-copy -- lives beside it and compiles against the platform
 // (docs/research/goggles3-aoa-liveview-protocol.md).
+//
+// The plugin versions are pinned by the root build.gradle.kts: the module is part of
+// the app shell's composite build, so its JVM tests run with :aoa-recv:test from the
+// android/ folder.
 plugins {
-    id("com.android.library") version "8.5.2"
-    kotlin("android") version "1.9.24"
+    id("com.android.library")
+    kotlin("android")
 }
 
 android {

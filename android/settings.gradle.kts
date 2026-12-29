@@ -21,3 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "ShramkoGogglesLinkMobile"
 include(":app")
+// The AOA liveview receiver (#19 step 3): the app shell's live view drives it.
+include(":aoa-recv")

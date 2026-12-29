@@ -10,15 +10,17 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import org.shramko.goggleslink.aoarecv.AoaLiveView
 
 /**
  * The Android app shell (issue #7, stage M2).
  *
  * It does one thing: show the shared UI from `ui/` (served from the app's assets
  * through [WebViewAssetLoader], so the page's `fetch()` of the i18n and ecosystem
- * JSON files works) in a full-screen WebView. It has no USB permission, no screen
- * capture and no signing keys; everything device-side is added by later tasks
- * (#9, #10, #11) behind a small bridge. External links open in the phone's browser.
+ * JSON files works) in a full-screen WebView. The device side is separate: the AOA
+ * live view (#19 step 3) lives in [AoaLiveActivity], which the system opens when the
+ * goggles enumerate as an accessory and this shell opens when they are already on
+ * the bus. External links open in the phone's browser.
  *
  * The "Prototype: does not stream yet" banner lives in `ui/` and stays until the
  * app really streams.
@@ -64,6 +66,14 @@ class MainActivity : Activity() {
         }
 
         webView.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/index.html")
+
+        // The AOA live view (#19 step 3): when the goggles are already on the USB bus at
+        // startup, open the live view on top of the shell. Plugging them in while the app
+        // is running is covered by the USB_ACCESSORY_ATTACHED intent filter on
+        // AoaLiveActivity, so the system opens it there without help from this shell.
+        if (AoaLiveView(this).findGoggles() != null) {
+            startActivity(Intent(this, AoaLiveActivity::class.java))
+        }
     }
 
     override fun onDestroy() {

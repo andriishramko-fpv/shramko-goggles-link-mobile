@@ -6,6 +6,13 @@
          through an ACTION_VIEW intent, so the app itself never touches the network
          (issue #7: "no INTERNET-only features in the page"). -->
 
+    <!-- The AOA live view (#19 step 3) talks to the goggles over the USB accessory
+         APIs; required=false keeps the app installable on phones without the feature,
+         the live view simply finds no accessory there (same shape as DJI-Unchained-VOC). -->
+    <uses-feature
+        android:name="android.hardware.usb.accessory"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -21,6 +28,23 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- The AOA live view (#19 step 3): the system opens it when the goggles
+             enumerate as a DJI accessory; the app shell also opens it explicitly when
+             the goggles are already on the bus. The filter matches the manufacturer
+             broadly (res/xml/accessory_filter.xml); AoaLiveView re-checks the identity
+             at runtime before opening anything. -->
+        <activity
+            android:name=".AoaLiveActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+                android:resource="@xml/accessory_filter" />
         </activity>
     </application>
 

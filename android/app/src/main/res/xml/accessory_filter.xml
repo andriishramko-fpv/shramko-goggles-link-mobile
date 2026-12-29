@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The AOA liveview (#19 step 3): the goggles enumerate as a DJI accessory after
+         START_ACCESSORY (docs/research/goggles3-aoa-liveview-protocol.md section 1). The
+         model/version strings are not yet publicly captured for the Goggles 3 Android
+         path, so the filter matches the manufacturer broadly, the same approach
+         DJI-Unchained-VOC uses (Apache-2.0 prior art). The runtime identity check in
+         AoaLiveView.isGoggles still applies before anything is opened. -->
+    <usb-accessory manufacturer="DJI" />
+</resources>
