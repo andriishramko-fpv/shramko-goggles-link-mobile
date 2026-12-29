@@ -15,14 +15,17 @@ package org.shramko.goggleslink.aoarecv
 /**
  * A parsed access unit: [data] is the unit exactly as the video channel carried it (Annex-B, start
  * codes included), [sps] and [pps] are the parameter-set NAL bytes without their start codes (null
- * when the unit carries no parameter set), and [keyFrame] is true when the unit holds an IDR slice
- * (NAL type 5).
+ * when the unit carries no parameter set), [keyFrame] is true when the unit holds an IDR slice
+ * (NAL type 5), and [hasSlice] is true when the unit carries at least one video slice (NAL type 1
+ * or 5) -- the parameter-set unit the goggles send once a second ahead of the IDR carries none, so
+ * the liveview metrics can count pictures without counting those.
  */
 class H264AccessUnit private constructor(
     val data: ByteArray,
     val sps: ByteArray?,
     val pps: ByteArray?,
     val keyFrame: Boolean,
+    val hasSlice: Boolean,
 ) {
     companion object {
         /** NAL unit types this parser classifies (H.264 7.4.1.2, table 7-1). */
@@ -38,6 +41,7 @@ class H264AccessUnit private constructor(
             var sps: ByteArray? = null
             var pps: ByteArray? = null
             var keyFrame = false
+            var hasSlice = false
             var i = 0
             while (i + 2 < data.size) {
                 // A start code is 00 00 01 (the four-byte form 00 00 00 01 differs only by a
@@ -55,14 +59,18 @@ class H264AccessUnit private constructor(
                     when (type) {
                         NAL_SPS -> if (sps == null) sps = data.copyOfRange(header, end)
                         NAL_PPS -> if (pps == null) pps = data.copyOfRange(header, end)
-                        NAL_IDR -> keyFrame = true
+                        NAL_NON_IDR -> hasSlice = true
+                        NAL_IDR -> {
+                            keyFrame = true
+                            hasSlice = true
+                        }
                     }
                     i = end
                 } else {
                     i++
                 }
             }
-            return H264AccessUnit(data, sps, pps, keyFrame)
+            return H264AccessUnit(data, sps, pps, keyFrame, hasSlice)
         }
 
         /** The offset of the next start code at or after [offset], or the end of the buffer. */

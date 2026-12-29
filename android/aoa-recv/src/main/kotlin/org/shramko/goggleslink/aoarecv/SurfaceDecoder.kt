@@ -23,8 +23,15 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
-/** Renders the received access units into a Surface with a hardware H.264 decoder. */
-class SurfaceDecoder(private val onStatus: (String) -> Unit = {}) : Closeable {
+/**
+ * Renders the received access units into a Surface with a hardware H.264 decoder. When [stats] is
+ * given, the decoder feeds it the two metrics only it can see: the resolution from its output
+ * format and the queue-to-release time of each rendered frame (the step-4 live-run log).
+ */
+class SurfaceDecoder(
+    private val onStatus: (String) -> Unit = {},
+    private val stats: LiveStats? = null,
+) : Closeable {
     private val outputWorker = Executors.newSingleThreadExecutor()
     private val codecGeneration = AtomicLong()
     private var surface: Surface? = null
@@ -137,12 +144,20 @@ class SurfaceDecoder(private val onStatus: (String) -> Unit = {}) : Closeable {
             try {
                 val index = current.dequeueOutputBuffer(info, 10_000)
                 if (index >= 0) {
+                    // The input timestamps are System.nanoTime()/1000 set in queueInput, so the
+                    // difference at release is this frame's queue-to-screen time in milliseconds.
+                    if (stats != null && info.presentationTimeUs > 0) {
+                        stats.recordDecodeLatency(System.nanoTime() / 1000 - info.presentationTimeUs)
+                    }
                     current.releaseOutputBuffer(index, true)
                 } else if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val format = current.getOutputFormat()
                     val width = if (format.containsKey(MediaFormat.KEY_WIDTH)) format.getInteger(MediaFormat.KEY_WIDTH) else 0
                     val height = if (format.containsKey(MediaFormat.KEY_HEIGHT)) format.getInteger(MediaFormat.KEY_HEIGHT) else 0
-                    if (width > 0 && height > 0) onStatus("Video active: ${width}x$height")
+                    if (width > 0 && height > 0) {
+                        stats?.setResolution(width, height)
+                        onStatus("Video active: ${width}x$height")
+                    }
                 }
             } catch (error: IllegalStateException) {
                 if (generation == codecGeneration.get()) onStatus("H.264 output failed")

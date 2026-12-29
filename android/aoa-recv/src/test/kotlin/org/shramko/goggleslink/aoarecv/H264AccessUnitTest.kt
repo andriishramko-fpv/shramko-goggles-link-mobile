@@ -35,6 +35,7 @@ class H264AccessUnitTest {
         assertArrayEquals(byteArrayOf(0x67) + spsPayload, parsed.sps)
         assertArrayEquals(byteArrayOf(0x68) + ppsPayload, parsed.pps)
         assertFalse(parsed.keyFrame)               // a parameter-set unit is not a keyframe
+        assertFalse(parsed.hasSlice)               // ... and carries no video slice for the metrics
         assertArrayEquals(unit, parsed.data)       // the unit itself is preserved verbatim
     }
 
@@ -44,6 +45,7 @@ class H264AccessUnitTest {
                 nal(startCode(false), 0x09, byteArrayOf(0xF0.toByte()))   // AUD at the end, as the goggles emit
         val parsed = H264AccessUnit.parse(unit)
         assertTrue(parsed.keyFrame)
+        assertTrue(parsed.hasSlice)                // an IDR unit is a video slice
         assertNull(parsed.sps)
         assertNull(parsed.pps)
     }
@@ -54,6 +56,7 @@ class H264AccessUnitTest {
                 nal(startCode(false), 0x09, byteArrayOf(0xF0.toByte()))
         val parsed = H264AccessUnit.parse(unit)
         assertFalse(parsed.keyFrame)
+        assertTrue(parsed.hasSlice)                // a non-IDR slice is still a video slice
     }
 
     @Test
@@ -62,6 +65,7 @@ class H264AccessUnitTest {
         assertNull(parsed.sps)
         assertNull(parsed.pps)
         assertFalse(parsed.keyFrame)
+        assertFalse(parsed.hasSlice)
     }
 
     @Test
