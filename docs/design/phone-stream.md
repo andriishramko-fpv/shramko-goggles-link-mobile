@@ -72,10 +72,12 @@ does the same for the Swift side: it packs the synthetic stream with the algorit
 - the Swift side is written: the ReplayKit broadcast upload extension lives in `ios/Sources/BroadcastUpload/`
   (stacked on #8 / PR #33) — `PhoneStreamBroadcastUploadHandler.swift` captures the screen and encodes it
   with VideoToolbox, `PhoneStreamProtocol.swift` is the wire format above, `PhoneStreamSender.swift` is the
-  TCP side, and `PhoneStreamSettings.swift` reads the pairing code and the computer's address from the App
-  Group. Its framing is pinned by `tests/test_phone_stream_sender.py`, the mirror pair of the Swift file.
-  What the extension still waits for: the app-side screen that writes the pairing code and the address into
-  the App Group (the streaming UI task), an iPhone and a free Apple developer account for a device build.
+  TCP side. The pairing code and the computer's address live in `ios/Sources/Shared/PhoneStreamSettings.swift`
+  (compiled into both targets): the app writes them from `ios/Sources/PhoneStreamSettingsView.swift` — the
+  app-side screen that shows the pairing code, takes the computer's address and carries the system broadcast
+  button (`RPSystemBroadcastPickerView`) that starts the extension — and the extension reads them. The
+  framing is pinned by `tests/test_phone_stream_sender.py`, the mirror pair of the Swift file.
+  What the extension still waits for: an iPhone and a free Apple developer account for a device build.
   A note on the API: the iOS 27 SDK marks all of ReplayKit deprecated ("No longer supported", no replacement
   named); this issue and the design document pin `RPBroadcastSampleHandler` and the deployment target is
   iOS 15.0, so a move to ScreenCaptureKit is a follow-up decision for the maintainer.

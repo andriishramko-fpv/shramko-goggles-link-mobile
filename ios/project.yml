@@ -37,6 +37,8 @@ targets:
   ShramkoGogglesLinkiPhone:
     type: application
     platform: iOS
+    entitlements:
+      path: Entitlements/ShramkoGogglesLinkiPhone.entitlements
     sources:
       - path: Sources
         excludes:
@@ -74,6 +76,9 @@ targets:
     platform: iOS
     sources:
       - path: Sources/BroadcastUpload
+      # The pairing code and the computer's address travel through an App Group; the file that
+      # names the App Group and the two keys is compiled into both targets so they can not drift.
+      - path: Sources/Shared
     dependencies:
       - target: ShramkoGogglesLinkiPhone
     entitlements:
