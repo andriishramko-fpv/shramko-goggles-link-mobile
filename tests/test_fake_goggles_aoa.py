@@ -113,3 +113,33 @@ def test_a_large_access_unit_is_packetised_into_4096_byte_chunks():
     assert b"".join(packets) == unit
     exact = bytes(4096 * 2)
     assert fg._video_packets(exact)[-1] == b""
+
+
+def test_video_file_carries_the_clip_own_frames_through_the_tunnel(tmp_path):
+    # --video FILE (issue #19 step 2's follow-up) carries a recorded clip's own Annex-B
+    # frames through the tunnel, unchanged, with the control channel still there. The clip
+    # is built with non-default geometry so a tunnel that ignored the file and fell back to
+    # the synthetic stream (gops=2, frames=30) would not match it.
+    clip = fg.h264_stream(gops=1, frames_per_gop=3)
+    assert clip != fg.h264_stream(), "the clip differs from the synthetic default"
+    src = tmp_path / "clip.264"
+    src.write_bytes(clip)
+    out = tmp_path / "tunnel.bin"
+    assert fg.main(["--video", str(src), "--out", str(out)]) == 0
+    video, control, resync = _demux(out.read_bytes())
+    assert resync == 0, "the tunnel frames cleanly with nothing to resynchronise"
+    assert video == clip, "the tunnel carries the file's own frames, unchanged"
+    assert control, "the control channel (registration + heartbeat) is unchanged"
+
+
+def test_video_file_without_control_emits_the_clip_video_only(tmp_path):
+    # --video with --no-control: the clip's frames still go through, control channel empty.
+    clip = fg.h264_stream(gops=1, frames_per_gop=2)
+    src = tmp_path / "clip.264"
+    src.write_bytes(clip)
+    out = tmp_path / "tunnel.bin"
+    assert fg.main(["--video", str(src), "--no-control", "--out", str(out)]) == 0
+    video, control, resync = _demux(out.read_bytes())
+    assert resync == 0
+    assert video == clip
+    assert control == []

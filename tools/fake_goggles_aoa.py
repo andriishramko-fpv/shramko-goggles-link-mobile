@@ -17,7 +17,7 @@ the registration and heartbeat interleaved on the control channel -- and writes 
 a file or stdout. The phone receiver (issue #19, step 3, `android/aoa-recv`) reads the
 result; `tools/check_h264.py` (issue #25) validates the video channel it carries.
 
-    python tools/fake_goggles_aoa.py [--out FILE] [--gops N] [--frames N] [--json]
+    python tools/fake_goggles_aoa.py [--out FILE] [--gops N] [--frames N] [--video FILE] [--json]
 
 The H.264 it builds uses the goggles' exact SPS and PPS (1920x1080, High profile,
 level 5.2, 30 fps, CABAC, one reference frame, no B-frames) and leads every access
@@ -228,12 +228,18 @@ def _video_packets(payload):
     return out
 
 
-def aoa_stream(gops=2, frames_per_gop=30, with_control=True):
+def aoa_stream(gops=2, frames_per_gop=30, with_control=True, video=None):
     """The whole goggles-side byte stream: video access units packetised into the
     tunnel, with the registration/heartbeat control packets interleaved (a control
     packet may sit between the video packets of one access unit, as on the real link).
+
+    `video` is an Annex-B byte stream to carry through the tunnel as it is (the
+    `--video FILE` clip, issue #19 step 2's follow-up); without it the tool builds
+    its own synthetic stream (h264_stream). The control channel is the same either
+    way. The clip is expected to be check_h264-clean -- each access unit led by its
+    delimiter, as the synthetic stream is -- so the units are found by delimiter.
     """
-    video = h264_stream(gops, frames_per_gop)
+    data = video if video is not None else h264_stream(gops, frames_per_gop)
     packets = []
     control = registration_control() if with_control else []
     ci = 0
@@ -242,13 +248,12 @@ def aoa_stream(gops=2, frames_per_gop=30, with_control=True):
         packets.append(tunnel_packet(CH_CONTROL, p))
     # Split the video into access units (each starts with an AUD) and packetise each.
     units = []
-    cur = bytearray()
-    i = video.find(AUD)
-    # h264_stream always starts with AUD, so walk it unit by unit.
-    starts = [m for m in range(len(video)) if video.startswith(AUD, m)]
+    # The stream always starts with an AUD (the synthetic one, and a check_h264-clean
+    # clip both do), so walk it unit by unit.
+    starts = [m for m in range(len(data)) if data.startswith(AUD, m)]
     for idx, st in enumerate(starts):
-        end = starts[idx + 1] if idx + 1 < len(starts) else len(video)
-        units.append(video[st:end])
+        end = starts[idx + 1] if idx + 1 < len(starts) else len(data)
+        units.append(data[st:end])
     for unit in units:
         for chunk in _video_packets(unit):
             packets.append(tunnel_packet(CH_VIDEO, chunk))
@@ -265,21 +270,31 @@ def main(argv=None):
     ap.add_argument("--gops", type=int, default=2, help="number of keyframe groups")
     ap.add_argument("--frames", type=int, default=30,
                     help="frames per group (the IDR plus this many P slices)")
+    ap.add_argument("--video",
+                    help="carry a recorded H.264 Annex-B clip's own frames through the "
+                         "tunnel (instead of the synthetic stream); --gops/--frames are "
+                         "then ignored, and the control channel is unchanged")
     ap.add_argument("--no-control", action="store_true",
                     help="emit video only, no registration/heartbeat")
     ap.add_argument("--json", action="store_true", help="print a summary as JSON")
     args = ap.parse_args(argv)
 
-    stream = aoa_stream(args.gops, args.frames, not args.no_control)
+    video = None
+    if args.video:
+        with open(args.video, "rb") as f:
+            video = f.read()
+    stream = aoa_stream(args.gops, args.frames, not args.no_control, video=video)
     if args.out:
         with open(args.out, "wb") as f:
             f.write(stream)
     else:
         sys.stdout.buffer.write(stream)
     if args.json:
-        print(json.dumps({"bytes": len(stream), "gops": args.gops,
-                          "frames_per_gop": args.frames,
-                          "control": not args.no_control}), file=sys.stderr)
+        summary = {"bytes": len(stream), "gops": args.gops,
+                   "frames_per_gop": args.frames, "control": not args.no_control}
+        if video is not None:
+            summary["video"] = args.video
+        print(json.dumps(summary), file=sys.stderr)
     return 0
 
 
